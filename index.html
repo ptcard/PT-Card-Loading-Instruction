@@ -145,9 +145,27 @@
     <button class="add-row-btn" onclick="addCardRow()">+ Add row</button>
   </div>
 
+  <!-- Payment -->
+  <div class="section">
+    <div class="section-title">3. Payment</div>
+    <div class="field-grid">
+      <div class="field">
+        <label>Check No.</label>
+        <input type="text" id="f_check_no" placeholder="e.g. 001234">
+      </div>
+      <div class="field">
+        <label>Amount (USD)</label>
+        <div class="amount-cell" style="border:1px solid #d0d5dd;border-radius:8px;background:#fafbfc;">
+          <span class="cur" style="padding-left:11px;">US$</span>
+          <input type="text" id="f_check_amount" inputmode="decimal" placeholder="0.00" onblur="formatPaymentAmount(this)" style="border:none;background:transparent;box-shadow:none;text-align:right;">
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Signature -->
   <div class="section">
-    <div class="section-title">3. Signature</div>
+    <div class="section-title">4. Signature</div>
     <div class="field-grid">
       <div class="field">
         <label>Name <span class="required">*</span></label>
@@ -311,6 +329,11 @@ function formatAmount(input){
   recalcTotal();
 }
 
+function formatPaymentAmount(input){
+  if(input.value.trim() === '') return;
+  input.value = money(parseAmount(input.value));
+}
+
 function recalcTotal(){
   let total = 0;
   document.querySelectorAll('#cardsBody .amount').forEach(el => { total += parseAmount(el.value); });
@@ -420,6 +443,8 @@ function collectFormData(){
   });
   return {
     entityName: document.getElementById('f_entity_name').value || '-',
+    checkNo: document.getElementById('f_check_no').value.trim() || '-',
+    checkAmount: document.getElementById('f_check_amount').value.trim() ? money(parseAmount(document.getElementById('f_check_amount').value)) : '-',
     sigName: document.getElementById('f_sig_name').value || '-',
     sigDate: formatDateDisplay(document.getElementById('f_sig_date').value),
     cardRows,
@@ -605,6 +630,14 @@ function buildPDF(data){
   doc.text('US$ ' + data.total, margin + cW[0] + cW[1] + cW[2] - 2, y+5.5, { align:'right' });
   y += 13;
 
+  // Payment
+  addPageIfNeeded(25);
+  doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.setTextColor(80,80,80);
+  doc.text('Payment', margin, y); y += 6;
+  doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.setTextColor(26,26,26);
+  doc.text('Check No.: ' + data.checkNo, margin, y); y += 6;
+  doc.text('Amount: ' + (data.checkAmount === '-' ? '-' : 'US$ ' + data.checkAmount), margin, y); y += 12;
+
   // Signature
   addPageIfNeeded(70);
   doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.setTextColor(80,80,80);
@@ -668,6 +701,7 @@ function buildSummaryHtml(data){
     '<tr style="background:#f0f4f8"><td colspan="2" style="padding:6px 10px;border:1px solid #dde2ea;text-align:right"><strong>TOTAL</strong></td>' +
     '<td style="padding:6px 10px;border:1px solid #dde2ea;text-align:right;color:#0C447C"><strong>US$ ' + escapeHTML(data.total) + '</strong></td></tr>' +
     '</table>' +
+    '<p><strong>Check No.:</strong> ' + escapeHTML(data.checkNo) + '<br><strong>Payment Amount:</strong> ' + (data.checkAmount === '-' ? '-' : 'US$ ' + escapeHTML(data.checkAmount)) + '</p>' +
     '<p><strong>Signed by:</strong> ' + escapeHTML(data.sigName) + '<br><strong>Date:</strong> ' + escapeHTML(data.sigDate) + '</p>' +
     '<p style="color:#888;font-size:12px">Submitted ' + escapeHTML(data.generatedAt) + '. The signed PDF is attached.</p>' +
     '</div>';
@@ -715,6 +749,8 @@ async function submitForm(){
 
     const payload = {
       entityName: data.entityName,
+      checkNo: data.checkNo,
+      checkAmount: data.checkAmount,
       sigName: data.sigName,
       sigDate: data.sigDate,
       total: data.total,
@@ -773,6 +809,9 @@ function clearAllData() {
   cardsBody.querySelectorAll('.card-no').forEach(el => el.classList.remove('dup-error'));
   renumberRows();
   recalcTotal();
+
+  document.getElementById('f_check_no').value = '';
+  document.getElementById('f_check_amount').value = '';
 
   document.getElementById('f_sig_name').value = '';
   setTodayDate();
